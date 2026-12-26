@@ -3,7 +3,19 @@
 import { ROUTE_PALETTE, type PaletteMode } from "@/lib/palette";
 import type { RouteFeature } from "@/lib/types";
 
-export function HoverTip({ x, y, route, mode }: { x: number; y: number; route: RouteFeature; mode: PaletteMode }) {
+export function HoverTip({
+  x,
+  y,
+  route,
+  mode,
+  showOffice,
+}: {
+  x: number;
+  y: number;
+  route: RouteFeature;
+  mode: PaletteMode;
+  showOffice?: boolean;
+}) {
   const p = route.properties;
   return (
     <div
@@ -13,6 +25,7 @@ export function HoverTip({ x, y, route, mode }: { x: number; y: number; route: R
     >
       <span className="size-2.5 rounded-[3px]" style={{ backgroundColor: ROUTE_PALETTE[mode][p.color] }} aria-hidden />
       <span className="font-semibold">{p.label}</span>
+      {showOffice && p.office_ar && <span className="text-xs text-muted-foreground">· {p.office_ar}</span>}
       <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">{p.Route_Code}</span>
     </div>
   );

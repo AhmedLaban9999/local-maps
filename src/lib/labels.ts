@@ -40,6 +40,11 @@ export function officeLine(office?: string | null, region?: string | null, offic
   return `مكتب مبيعات ${officeAr(office)}${region ? ` · ${regionAr(region)}` : ""}`;
 }
 
+/** Line under a map's title: the exporter's subtitle, or one built from older registry fields. */
+export function metaSubtitle(m: { subtitle?: string; office: string | null; region: string | null; office_count?: number }) {
+  return m.subtitle ?? officeLine(m.office, m.region, m.office_count);
+}
+
 const nf = new Intl.NumberFormat("ar-EG-u-nu-latn", { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat("ar-EG-u-nu-latn", { maximumFractionDigits: 2 });
 export const fmtNum = (n: number) => nf.format(n);

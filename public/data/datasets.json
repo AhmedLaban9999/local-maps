@@ -2,12 +2,13 @@
   {
     "slug": "khosos-bk",
     "title": "الخصوص — مخبوزات",
-    "layer": "Khosos_BK",
+    "layer": "All_BK",
     "product": "مخبوزات",
     "product_code": "BK",
-    "office": "Khosos",
+    "subtitle": "مكتب مبيعات الخصوص · القاهرة الكبرى",
+    "office": "الخصوص",
     "office_count": 1,
-    "region": "GREATER_CAIRO",
+    "region": "القاهرة الكبرى",
     "count": 77
   }
 ]

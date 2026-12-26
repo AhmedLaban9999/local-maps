@@ -1,120 +1,82 @@
 ---
 name: new-map
-description: Add, update or remove a route-map dashboard from the Domty geodatabase and publish it to GitHub Pages. Use whenever the user asks in Arabic or English for a map/dashboard of a sales office and product line, e.g. "هات خريطة شبرامنت مخبوزات وارفعها", "اعمل داشبورد المنصورة تترباك", "حدّث خريطة الخصوص", "شيل خريطة قنا عصير", "كل خطوط المخبوزات".
+description: Add, update or remove a route-map dashboard from the Domty geodatabase and publish it to GitHub Pages. Use whenever the user asks in Arabic or English for a map of a branch, several branches, a sector or all branches for a product line, e.g. "هات خريطة شبرامنت مخبوزات وارفعها", "المنصورة تترباك", "الدلتا كلها مخبوزات", "الصعيد تترباك", "كل الفروع مخبوزات", "حدّث خريطة الخصوص", "شيل خريطة قنا عصير".
 ---
 
 # New map from the Domty geodatabase
 
-The user names an **office** and a **product**; you turn that into one GDB layer, export it,
-check it, publish it and reply with the live link. Reply in Egyptian Arabic.
+The user names **where** (a branch, several branches, a sector, or all branches) and **which
+product**. One map = one product. Reply in Egyptian Arabic with the live link.
+
+The same workflow is available to the user without Claude: double-clicking `اطلب خريطة.bat`
+opens an Arabic window (`tools/map-request.ps1`) that runs `scripts/request_map.py`.
 
 ## Hard rules
 
-- **Never modify `D:/GDB_Domty_Team/Domty.gdb`.** Only touch it through `scripts/export_layer.py`
-  and `scripts/list_layers.py`, which copy it to a temp folder and read the copy. Never open it
-  with any other tool, never write next to it, never commit a `.gdb`.
+- **Never modify `D:/GDB_Domty_Team/Domty.gdb`.** Only touch it through the scripts in
+  `scripts/`, which copy it to a temp folder and read the copy. Never open it with any other
+  tool, never write next to it, never commit a `.gdb`.
 - Run Python with `-I` (isolated mode).
-- Publishing is pre-approved for this workflow: once the export and build pass, commit and push
-  to `main` without asking again. Ask only when the layer is ambiguous or does not exist.
-
-## 1. Request → layer
-
-Layer name = `<Office>_<CODE>`. Spellings in the GDB are inconsistent; use this table.
-
-| Office (Arabic) | BK prefix | TP / FR prefix |
-|---|---|---|
-| الإسكندرية | Alex | Alex |
-| أسيوط | Assiut | Assiut |
-| أسوان | Aswan | Aswan |
-| البحيرة | — (no BK) | Behera |
-| بنها | Benha | Benha |
-| بني سويف | **Beni_suef** | **Beni_Suif** |
-| كفر الشيخ | Kafr_elshiekh | Kafr_elshiekh |
-| القطامية | Katameya | Katameya (FR only) |
-| الخصوص | Khosos | Khosos (TP only) |
-| الأقصر | Luxor | Luxor (also Luxor_FT) |
-| المنصورة | Mansoura | Mansoura |
-| المنيا | **Menia** | **Minya** |
-| المنوفية | Menoufia | Menoufia |
-| قنا | Qena | Qena (also Qena_JC) |
-| شبرامنت | **Shbramant** | **Shabrmant** (TP only) |
-| الشرقية | Sharkia | Sharkia |
-| سوهاج | Sohag | Sohag |
-| طنطا | Tanata | Tanata |
-
-| Product the user says | Code |
-|---|---|
-| مخبوزات، عيش، بيكري | `BK` |
-| تترباك، تتراباك، ألبان، لبن | `TP` |
-| فريش، صناعات، جبن | `FR` |
-| عصير | `FT` (الأقصر) / `JC` (قنا) |
-
-- "كل الخطوط / كل المكاتب / مصر كلها" + product → `All_<CODE>` (e.g. `All_BK`, 342 routes).
-- If the combination is missing from the table, or you are unsure, run the live list and pick
-  from it (or ask the user, showing the close matches):
-  ```powershell
-  python -I scripts/list_layers.py --gdb "D:/GDB_Domty_Team/Domty.gdb"
-  ```
-
-## 2. Export
-
-- slug = layer in lower case with `_` → `-` (`Shbramant_BK` → `shbramant-bk`).
-- title = `<office Arabic> — <product Arabic>`; for `All_*`: `كل المكاتب — <product Arabic>`.
-
-```powershell
-python -I scripts/export_layer.py --gdb "D:/GDB_Domty_Team/Domty.gdb" --layer <Layer> --slug <slug> --title "<title>"
-```
-
-The script writes the plain GeoJSON to `data/plain/<slug>.geojson` (local only, git-ignored),
-then **encrypts** it to `public/data/<slug>.dat` with the password in `.env.local`
-(`MAPS_PASSWORD`), and updates `public/data/datasets.json` (titles and counts only, no
-boundaries). It also strips the product word from route names, drops editor names, simplifies
-boundaries and colours neighbours differently. Re-running it for an existing slug **updates**
-that map (use for "حدّث").
-
-Password rules:
-- Never read, print, echo or ask for the value of `MAPS_PASSWORD`. If the script says it is
-  missing, ask the user to write it in `.env.local` themselves.
+- Never read, print, echo or ask for the value of `MAPS_PASSWORD` (`.env.local`). If a script
+  says it is missing, ask the user to write it in `.env.local` themselves. To test in the
+  browser, encrypt with a throwaway password via the `MAPS_PASSWORD` environment variable,
+  then re-run `python -I scripts/encrypt_data.py` without it before publishing.
 - Never commit `data/plain/`, `.env.local`, or any `public/data/*.geojson` (all git-ignored).
-- "غيّر كلمة السر": the user edits `.env.local`, then run `python -I scripts/encrypt_data.py`
-  (re-encrypts every map) and publish. Old saved passwords stop working automatically.
+- Publishing is pre-approved for this workflow. Ask only when the request is ambiguous.
 
-Check the printed count against what `list_layers.py` reports for the layer.
+## 1. Understand the request
 
-## 3. Verify
-
-```powershell
-npx tsc --noEmit; npx eslint src; npm run build
-```
-
-All three must pass. If the dev server is running (`.claude/launch.json` → "dev", port 3210),
-open `http://localhost:3210/<slug>/` in the Browser pane and take one screenshot to confirm the
-routes draw and the panel shows the right title and count.
-
-## 4. Publish
+`scripts/catalog.py` holds the branches (keyed by `Sales_Office_Code`, which is stable across
+layers even where English spellings differ), the 4 sectors, product aliases, which branch has
+which product, and the Arabic parser. Check a request first, without changing anything:
 
 ```powershell
-git add public/data
-git commit -m "Add map: <slug>"      # or "Update map: <slug>" / "Remove map: <slug>"
-git push
+python -I scripts/request_map.py plan "<the user's words>"
+python -I scripts/request_map.py catalog   # everything that can be requested
+python -I scripts/request_map.py list      # maps already on the site
 ```
 
-The push triggers `.github/workflows/deploy.yml`. Wait for it:
+| Sector | Branches |
+|---|---|
+| القاهرة الكبرى | الخصوص، شبرامنت، القطامية |
+| الإسكندرية | الإسكندرية |
+| الدلتا | بنها، كفر الشيخ، المنصورة، المنوفية، الشرقية، طنطا، البحيرة |
+| الصعيد | بني سويف، المنيا، أسيوط، سوهاج، قنا، الأقصر، أسوان |
+
+Products: مخبوزات `BK` · تترباك `TP` · فريش وصناعات `FR` · عصير `JU` (layers FT + JC, only
+قنا and الأقصر). Not every branch has every product (e.g. البحيرة has no مخبوزات): the plan
+lists skipped branches. Two products in one request make two maps.
+
+If the parser misses a spelling the user used, add it to the aliases in `catalog.py` rather
+than working around it. If a branch or product appears in the GDB that `catalog.py` does not
+know, check `python -I scripts/list_layers.py --gdb "D:/GDB_Domty_Team/Domty.gdb"` and update
+`OFFICES` / `AVAILABLE`.
+
+## 2. Make and publish
 
 ```powershell
-gh run watch --exit-status (gh run list --limit 1 --json databaseId --jq ".[0].databaseId")
+python -I scripts/request_map.py run "<the user's words>"            # export, encrypt, push, wait for deploy
+python -I scripts/request_map.py run "<the user's words>" --no-publish  # local only
 ```
 
-Get the site root with `gh api "repos/{owner}/{repo}/pages" --jq .html_url` and reply with:
+It reads the `All_<CODE>` layers from a temp copy, keeps the requested branches, writes
+`data/plain/<slug>.geojson` (local), encrypts to `public/data/<slug>.dat`, updates
+`public/data/datasets.json`, commits `public/data`, pushes, waits for the GitHub Pages
+workflow and prints `LINK <url>` lines. Re-running a request **updates** that map ("حدّث").
 
-- the direct link `<site>/<slug>/`, and the index `<site>/`
-- the route count, and one line on what the map shows.
+Slugs: `khosos-bk`, `mansoura-tanta-tp`, `delta-bk`, `upper-egypt-tp`, `cairo-fr`, `egypt-bk`.
+
+If you changed code too (not just data), run `npx tsc --noEmit; npx eslint src; npm run build`
+and commit the code before `run`, since `run` commits only `public/data`.
+
+Multi-branch maps get a branch filter in the dashboard automatically (chips + `?office=<code>`).
 
 ## Removing a map
 
-Delete `public/data/<slug>.dat` and `data/plain/<slug>.geojson`, remove its entry from `public/data/datasets.json`, then
-verify and publish as above (commit "Remove map: <slug>"). Keep at least one map in the registry.
+Delete `public/data/<slug>.dat` and `data/plain/<slug>.geojson`, remove its entry from
+`public/data/datasets.json`, then commit "Remove map: <slug>" and push. Keep at least one map.
 
-## Several maps in one request
+## Changing the password
 
-Export each one, then run a single verify + one commit + one push for all of them.
+The user edits `.env.local`; then run `python -I scripts/encrypt_data.py` (re-encrypts every map
+from `data/plain/`), commit `public/data` and push. Old saved passwords stop working.

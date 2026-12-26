@@ -78,8 +78,8 @@ export function RouteCard({ route, index, total, isMobile, product, mode, onClos
 
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <Field label="الكود" value={<span dir="ltr" className="font-mono">{p.Route_Code}</span>} />
-          <Field label="مكتب المبيعات" value={officeAr(p.Sales_Office_Name)} />
-          <Field label="المنطقة" value={regionAr(p.Region_Name)} />
+          <Field label="مكتب المبيعات" value={p.office_ar ?? officeAr(p.Sales_Office_Name)} />
+          <Field label="القطاع" value={p.region_ar ?? regionAr(p.Region_Name)} />
           {p.status === "DRAFT" && (
             <Field
               label="الحالة"

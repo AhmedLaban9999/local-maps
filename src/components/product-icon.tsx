@@ -7,6 +7,7 @@ const ICONS: Record<string, React.ComponentType<LucideProps>> = {
   FR: Snowflake,
   FT: CupSoda,
   JC: CupSoda,
+  JU: CupSoda,
 };
 
 export function productCode(layer: string, code?: string | null) {

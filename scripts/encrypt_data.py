@@ -46,9 +46,9 @@ def read_password() -> str:
             if sep and key.strip() == "MAPS_PASSWORD":
                 pw = value.strip().strip('"').strip("'")
     if not pw:
-        sys.exit("MAPS_PASSWORD is not set. Write it in .env.local as: MAPS_PASSWORD=your-password")
+        sys.exit("كلمة السر مش متسجلة. اكتبها في ملف .env.local كده: MAPS_PASSWORD=كلمة-السر")
     if len(pw) < MIN_LENGTH:
-        sys.exit(f"MAPS_PASSWORD is too short: use at least {MIN_LENGTH} characters.")
+        sys.exit(f"كلمة السر قصيرة: لازم {MIN_LENGTH} حروف على الأقل (في ملف .env.local).")
     return pw
 
 
@@ -66,9 +66,9 @@ def encrypt_slugs(slugs: list[str] | None = None) -> None:
         files = [f for f in files if f.stem in slugs]
         missing = set(slugs) - {f.stem for f in files}
         if missing:
-            sys.exit(f"No exported data for: {', '.join(sorted(missing))} (run export_layer.py first)")
+            sys.exit(f"مفيش بيانات متصدّرة لـ: {', '.join(sorted(missing))}")
     if not files:
-        sys.exit(f"Nothing to encrypt in {PLAIN_DIR}")
+        sys.exit(f"مفيش خرايط أشفّرها في {PLAIN_DIR}")
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
     for f in files:
         out = PUBLIC_DIR / f"{f.stem}.dat"

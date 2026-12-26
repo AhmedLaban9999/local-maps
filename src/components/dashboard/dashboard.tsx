@@ -51,6 +51,8 @@ export function Dashboard({ meta }: { meta: DatasetMeta }) {
     parseAsInteger.withDefault(70).withOptions({ history: "replace", throttleMs: 200 }),
   );
   const tClamped = Math.min(100, Math.max(0, transparency));
+  // Branch filter for multi-branch maps, shareable as ?office=1110.
+  const [officeParam, setOfficeParam] = useQueryState("office", parseAsString.withOptions({ history: "replace" }));
   const { resolvedTheme, setTheme } = useTheme();
 
 
@@ -109,14 +111,34 @@ export function Dashboard({ meta }: { meta: DatasetMeta }) {
   const selected: RouteFeature | null = (routeCode && byCode.get(routeCode)) || null;
   const selectedId = selected ? selected.properties.id : null;
 
+  const offices = useMemo(() => data?.metadata.offices ?? [], [data]);
+  // A linked route from another branch wins over the branch filter.
+  const office =
+    offices.length > 1 &&
+    officeParam &&
+    offices.some((o) => o.code === officeParam) &&
+    (!selected || selected.properties.office_code === officeParam)
+      ? officeParam
+      : null;
+  const officeBbox = offices.find((o) => o.code === office)?.bbox;
+  const visible = useMemo(
+    () => (office ? features.filter((f) => f.properties.office_code === office) : features),
+    [features, office],
+  );
+  const mapData = useMemo(
+    () => (data && office ? { ...data, features: visible } : data),
+    [data, office, visible],
+  );
+
   const padding = useCallback(
     (forRoute: boolean) => {
       // Mobile: route card on top, control panel at the bottom.
-      if (isMobile) return { top: forRoute ? 230 : 72, bottom: 300, left: 28, right: 28 };
+      // (the panel grows by the branch row on multi-branch maps)
+      if (isMobile) return { top: forRoute ? 230 : 72, bottom: offices.length > 1 ? 370 : 300, left: 28, right: 28 };
       // Desktop RTL: panel top-right; route card bottom-left.
       return { top: 56, bottom: forRoute ? 260 : 56, left: 84, right: PANEL_W + 64 };
     },
-    [isMobile],
+    [isMobile, offices.length],
   );
 
   const fit = useCallback(
@@ -138,7 +160,7 @@ export function Dashboard({ meta }: { meta: DatasetMeta }) {
   );
 
   // The dataset extent lives inside the encrypted file.
-  const bbox = data?.metadata.bbox;
+  const bbox = officeBbox ?? data?.metadata.bbox;
   const fitAll = useCallback(() => bbox && fit(bbox, { duration: 1600, maxZoom: 13, forRoute: false }), [fit, bbox]);
 
   // Opening animation: Egypt overview → fly into the dataset (or the linked route).
@@ -162,7 +184,17 @@ export function Dashboard({ meta }: { meta: DatasetMeta }) {
     [features, setRouteCode, fit],
   );
 
-  const sorted = useMemo(() => [...features].sort((a, b) => a.properties.label.localeCompare(b.properties.label, "ar")), [features]);
+  const sorted = useMemo(() => [...visible].sort((a, b) => a.properties.label.localeCompare(b.properties.label, "ar")), [visible]);
+
+  const selectOffice = useCallback(
+    (code: string | null) => {
+      setOfficeParam(code);
+      if (code && selected && selected.properties.office_code !== code) setRouteCode(null);
+      const target = code ? offices.find((o) => o.code === code)?.bbox : data?.metadata.bbox;
+      if (target) fit(target, { duration: 1400, maxZoom: 13, forRoute: false });
+    },
+    [setOfficeParam, selected, setRouteCode, offices, data, fit],
+  );
   const step = useCallback(
     (dir: 1 | -1) => {
       if (!sorted.length) return;
@@ -201,9 +233,9 @@ export function Dashboard({ meta }: { meta: DatasetMeta }) {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-background">
-      {data && (
+      {mapData && (
         <MapView
-          data={data}
+          data={mapData}
           selectedId={selectedId}
           hoveredId={highlightId}
           fillOpacity={(100 - tClamped) / 100}
@@ -227,6 +259,10 @@ export function Dashboard({ meta }: { meta: DatasetMeta }) {
           <RoutePanel
             meta={meta}
             features={sorted}
+            total={features.length}
+            offices={offices}
+            office={office}
+            onOffice={selectOffice}
             selected={selected}
             mode={mode}
             isMobile={isMobile}
@@ -264,7 +300,7 @@ export function Dashboard({ meta }: { meta: DatasetMeta }) {
             )}
           </AnimatePresence>
           {!isMobile && hover && hovered && hover.id !== selectedId && (
-            <HoverTip x={hover.x} y={hover.y} route={hovered} mode={mode} />
+            <HoverTip x={hover.x} y={hover.y} route={hovered} mode={mode} showOffice={offices.length > 1 && !office} />
           )}
         </>
       )}

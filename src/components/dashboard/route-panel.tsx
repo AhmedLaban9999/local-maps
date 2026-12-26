@@ -1,21 +1,26 @@
 "use client";
 
+import { Fragment } from "react";
 import { motion } from "motion/react";
-import { ChevronsUpDown, Droplet, Route, X } from "lucide-react";
+import { Building2, ChevronsUpDown, Droplet, Route, X } from "lucide-react";
 import { ProductIcon, productCode } from "@/components/product-icon";
 import { DomtyBar } from "@/components/domty-logo";
 import { cn } from "@/lib/utils";
-import { fmtNum, officeLine } from "@/lib/labels";
+import { fmtNum, metaSubtitle } from "@/lib/labels";
 import { ROUTE_PALETTE, type PaletteMode } from "@/lib/palette";
 import { normalizeAr } from "@/lib/search";
-import type { DatasetMeta, RouteFeature } from "@/lib/types";
+import type { DatasetMeta, OfficeInfo, RouteFeature } from "@/lib/types";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
 
 interface Props {
   meta: DatasetMeta;
-  features: RouteFeature[]; // sorted by name
+  features: RouteFeature[]; // the routes on screen (after the branch filter), sorted by name
+  total: number; // all routes of the map
+  offices: OfficeInfo[]; // empty or one entry: no branch filter
+  office: string | null; // selected branch code
+  onOffice: (code: string | null) => void;
   selected: RouteFeature | null;
   mode: PaletteMode;
   isMobile: boolean;
@@ -34,8 +39,20 @@ const filter = (value: string, search: string) => {
 };
 
 export function RoutePanel(p: Props) {
-  const { meta, features, selected, mode, isMobile } = p;
+  const { meta, features, selected, mode, isMobile, offices, office } = p;
   const swatch = (i: number) => ROUTE_PALETTE[mode][i];
+  const multi = offices.length > 1;
+  const officeName = offices.find((o) => o.code === office)?.ar;
+
+  // Picker sections: one per branch when the whole map is shown, else a single flat list.
+  const groups: { key: string; heading?: string; items: RouteFeature[] }[] =
+    multi && !office
+      ? offices.map((o) => ({
+          key: o.code,
+          heading: `${o.ar} · ${fmtNum(o.count)}`,
+          items: features.filter((f) => f.properties.office_code === o.code),
+        }))
+      : [{ key: "all", items: features }];
 
   return (
     <motion.section
@@ -58,16 +75,38 @@ export function RoutePanel(p: Props) {
           <ProductIcon code={productCode(meta.layer, meta.product_code)} className="size-5" strokeWidth={2.2} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[11px] leading-snug font-medium text-muted-foreground">
-            {officeLine(meta.office, meta.region, meta.office_count)}
-          </p>
+          <p className="line-clamp-2 text-[11px] leading-snug font-medium text-muted-foreground">{metaSubtitle(meta)}</p>
           <h1 className="mt-1 line-clamp-2 text-lg leading-snug font-bold text-balance">{meta.title}</h1>
         </div>
-        <div className="flex shrink-0 flex-col items-center rounded-xl border border-hairline bg-background/50 px-3 py-1.5" title="عدد الخطوط">
+        <div
+          className="flex shrink-0 flex-col items-center rounded-xl border border-hairline bg-background/50 px-3 py-1.5"
+          title={office ? `عدد خطوط ${officeName} من إجمالي ${p.total}` : "عدد الخطوط"}
+        >
           <span className="tabular text-xl leading-none font-bold">{fmtNum(features.length)}</span>
-          <span className="mt-1 text-[10.5px] text-muted-foreground">خط</span>
+          <span className="mt-1 text-[10.5px] whitespace-nowrap text-muted-foreground">
+            {office ? `من ${fmtNum(p.total)}` : "خط"}
+          </span>
         </div>
       </div>
+
+      {/* branch filter (maps with several branches) */}
+      {multi && (
+        <div className="space-y-1.5">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            <Building2 className="size-3.5" /> الفرع
+          </span>
+          <div
+            role="radiogroup"
+            aria-label="فلترة بالفرع"
+            className="thin-scroll -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
+          >
+            <Chip active={!office} onClick={() => p.onOffice(null)} label="الكل" count={p.total} />
+            {offices.map((o) => (
+              <Chip key={o.code} active={office === o.code} onClick={() => p.onOffice(o.code)} label={o.ar} count={o.count} />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* route picker */}
       <div className="space-y-1.5">
@@ -96,7 +135,9 @@ export function RoutePanel(p: Props) {
                       <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">{selected.properties.Route_Code}</span>
                     </>
                   ) : (
-                    <span className="flex-1 truncate text-muted-foreground">كل الخطوط ({fmtNum(features.length)})، اختر خط…</span>
+                    <span className="flex-1 truncate text-muted-foreground">
+                      {office ? `خطوط ${officeName}` : "كل الخطوط"} ({fmtNum(features.length)})، اختر خط…
+                    </span>
                   )}
                   {!selected && <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />}
                 </button>
@@ -109,27 +150,36 @@ export function RoutePanel(p: Props) {
               className="w-(--anchor-width) gap-0 overflow-hidden rounded-xl p-0"
             >
               <Command filter={filter} dir="rtl" className="rounded-none!">
-                <CommandInput placeholder="اكتب اسم الخط أو الكود…" autoFocus />
+                <CommandInput placeholder={multi && !office ? "اسم الخط أو الكود أو الفرع…" : "اكتب اسم الخط أو الكود…"} autoFocus />
                 <CommandList className="thin-scroll max-h-[min(50vh,340px)] p-1">
                   <CommandEmpty>مفيش خط بالاسم ده.</CommandEmpty>
-                  {features.map((f) => {
-                    const r = f.properties;
-                    const active = selected?.properties.id === r.id;
-                    return (
-                      <CommandItem
-                        key={r.id}
-                        value={`${r.name} ${r.Route_Code} #${r.id}`}
-                        data-checked={active}
-                        onSelect={() => {
-                          p.onPickerOpenChange(false);
-                          p.onSelect(r.id);
-                        }}
-                        className="gap-2.5 py-2"
-                      >
-                        <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: swatch(r.color) }} />
-                        <span className={cn("flex-1 truncate", active && "font-bold")}>{r.label}</span>
-                        <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">{r.Route_Code}</span>
-                      </CommandItem>
+                  {groups.map((g) => {
+                    const items = g.items.map((f) => {
+                      const r = f.properties;
+                      const active = selected?.properties.id === r.id;
+                      return (
+                        <CommandItem
+                          key={r.id}
+                          value={`${r.name} ${r.Route_Code} ${r.office_ar ?? ""} #${r.id}`}
+                          data-checked={active}
+                          onSelect={() => {
+                            p.onPickerOpenChange(false);
+                            p.onSelect(r.id);
+                          }}
+                          className="gap-2.5 py-2"
+                        >
+                          <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: swatch(r.color) }} />
+                          <span className={cn("flex-1 truncate", active && "font-bold")}>{r.label}</span>
+                          <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">{r.Route_Code}</span>
+                        </CommandItem>
+                      );
+                    });
+                    return g.heading ? (
+                      <CommandGroup key={g.key} heading={g.heading}>
+                        {items}
+                      </CommandGroup>
+                    ) : (
+                      <Fragment key={g.key}>{items}</Fragment>
                     );
                   })}
                 </CommandList>
@@ -182,5 +232,25 @@ export function RoutePanel(p: Props) {
         </p>
       )}
     </motion.section>
+  );
+}
+
+function Chip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={cn(
+        "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
+        active
+          ? "border-transparent bg-brand text-brand-foreground shadow-[0_4px_12px_-4px] shadow-brand/60"
+          : "border-input bg-background/60 text-foreground hover:border-brand/50 hover:bg-accent",
+      )}
+    >
+      {label}
+      <span className={cn("tabular text-[11px]", active ? "text-brand-foreground/80" : "text-muted-foreground")}>{fmtNum(count)}</span>
+    </button>
   );
 }

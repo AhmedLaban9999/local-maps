@@ -18,6 +18,18 @@ export interface RouteProps {
   label_lng: number;
   label_lat: number;
   bbox: BBox;
+  /** Branch code / Arabic names, added by the exporter (multi-branch maps). */
+  office_code?: string;
+  office_ar?: string;
+  region_ar?: string;
+}
+
+export interface OfficeInfo {
+  code: string;
+  ar: string;
+  region_ar: string;
+  count: number;
+  bbox: BBox;
 }
 
 export type RouteFeature = Feature<Polygon | MultiPolygon, RouteProps>;
@@ -31,6 +43,10 @@ export interface DatasetMeta {
   office: string | null;
   office_code?: string | null;
   office_count?: number;
+  /** "مكتب مبيعات الخصوص · القاهرة الكبرى" or "7 فروع · الصعيد". */
+  subtitle?: string;
+  /** Only inside the encrypted map file: one entry per branch, for the branch filter. */
+  offices?: OfficeInfo[];
   region: string | null;
   count: number;
   total_area_km2?: number;

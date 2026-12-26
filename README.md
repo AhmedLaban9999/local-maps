@@ -5,7 +5,7 @@
 ## إزاي البيانات بتوصل للموقع
 
 ```
-Domty.gdb ─(export_layer.py)─▶ data/plain/<slug>.geojson ─(encrypt_data.py)─▶ public/data/<slug>.dat ─▶ next build ─▶ GitHub Pages
+Domty.gdb (All_BK/TP/FR/FT/JC) ─(request_map.py → export_layer.py)─▶ data/plain/<slug>.geojson ─(encrypt_data.py)─▶ public/data/<slug>.dat ─▶ next build ─▶ GitHub Pages
                                  (على الجهاز بس)                                 (مشفّر، هو اللي بيتنشر)
 ```
 
@@ -21,14 +21,29 @@ Domty.gdb ─(export_layer.py)─▶ data/plain/<slug>.geojson ─(encrypt_data.
 - اللي بيظهر من غير كلمة السر: عنوان كل خريطة، وعدد خطوطها، والمكتب (في الصفحة الرئيسية). الحدود والأسماء والأكواد كلها مشفّرة.
 - **تغيير كلمة السر:** عدّلها في `.env.local`، وبعدين شغّل `python -I scripts/encrypt_data.py` وارفع. كلمة السر القديمة هتبطل تشتغل على طول.
 
-## إضافة لوحة جديدة (مثلاً شبرامنت مخبوزات)
+## طلب خريطة جديدة
+
+**أسهل طريقة:** دوس دبل كليك على **`اطلب خريطة.bat`**. هيفتح شباك عربي، تكتب فيه اللي عايزه، زي:
+
+- فرع واحد: `الخصوص مخبوزات`، `المنصورة تترباك`
+- أكتر من فرع: `المنصورة وطنطا فريش`
+- قطاع كامل: `الدلتا مخبوزات`، `الصعيد تترباك`، `القاهرة الكبرى تترباك`
+- كل الفروع: `كل الفروع مخبوزات`
+- منتجين مرة واحدة (بيطلعوا خريطتين): `الصعيد مخبوزات وتترباك`
+
+الشباك هيوريك هيعمل إيه ويستنى موافقتك. بعدها بيجهّز الخريطة ويشفّرها ويرفعها، ويفتحلك اللينك أول ما النشر يخلص.
+وزرار "إيه المتاح؟" بيعرض كل فرع والمنتجات اللي عنده.
+
+الخرايط اللي فيها أكتر من فرع بيبقى فيها **فلتر بالفرع**، تدوس على أي فرع والخريطة تروح عليه. والرابط بيحفظ اختيارك، زي `?office=1110`.
+
+من سطر الأوامر:
 
 ```powershell
 pip install -r scripts/requirements.txt
-python -I scripts/export_layer.py --gdb "D:/GDB_Domty_Team/Domty.gdb" --layer Shbramant_BK --slug shbramant-bk --title "شبرامنت — مخبوزات"
+python -I scripts/request_map.py plan "الصعيد تترباك"   # معاينة من غير تغيير
+python -I scripts/request_map.py run  "الصعيد تترباك"   # اعمل وارفع
+python -I scripts/request_map.py catalog                # المتاح
 ```
-
-اللوحة الجديدة هتظهر على `/<slug>/`، وكمان في الصفحة الرئيسية.
 
 ## التشغيل محليًا
 
