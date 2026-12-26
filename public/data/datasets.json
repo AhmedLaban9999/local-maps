@@ -10,5 +10,17 @@
     "office_count": 1,
     "region": "القاهرة الكبرى",
     "count": 77
+  },
+  {
+    "slug": "kafr-elsheikh-bk",
+    "title": "كفر الشيخ — مخبوزات",
+    "layer": "All_BK",
+    "product": "مخبوزات",
+    "product_code": "BK",
+    "subtitle": "مكتب مبيعات كفر الشيخ · الدلتا",
+    "office": "كفر الشيخ",
+    "office_count": 1,
+    "region": "الدلتا",
+    "count": 7
   }
 ]
