@@ -1,0 +1,262 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-alexandria), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-heading: var(--font-alexandria), ui-sans-serif, system-ui, sans-serif;
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-surface: var(--surface);
+  --color-hairline: var(--hairline);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * Domty visual identity (from domty.org):
+ *   royal blue #0039A5 (primary) · navy #063184 · mid blue #0047BB
+ *   sky #00AEEF · light blue #248ACC · text grey #444444 · font Alexandria
+ */
+:root {
+  --radius: 0.875rem;
+  --domty: #0039a5;
+  --domty-navy: #063184;
+  --domty-sky: #00aeef;
+  --background: #f2f5fb;
+  --foreground: #14213d;
+  --card: #ffffff;
+  --card-foreground: #14213d;
+  --popover: #ffffff;
+  --popover-foreground: #14213d;
+  --primary: #0039a5;
+  --primary-foreground: #ffffff;
+  --secondary: #e9eef8;
+  --secondary-foreground: #063184;
+  --muted: #eaeff8;
+  --muted-foreground: #5a6680;
+  --accent: #e3ebfa;
+  --accent-foreground: #063184;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #d9e1ef;
+  --input: #d3dcec;
+  --ring: #248acc;
+  --brand: #0039a5;
+  --brand-foreground: #ffffff;
+  /* translucent floating panels over the map */
+  --surface: rgb(255 255 255 / 0.9);
+  --hairline: rgb(6 49 132 / 0.1);
+  --chart-1: #0039a5;
+  --chart-2: #00aeef;
+  --chart-3: #248acc;
+  --chart-4: #063184;
+  --chart-5: #0047bb;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #14213d;
+  --sidebar-primary: #0039a5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9eef8;
+  --sidebar-accent-foreground: #063184;
+  --sidebar-border: #d9e1ef;
+  --sidebar-ring: #248acc;
+}
+
+.dark {
+  --background: #051230;
+  --foreground: #eef3fc;
+  --card: #0a1d47;
+  --card-foreground: #eef3fc;
+  --popover: #0b2050;
+  --popover-foreground: #eef3fc;
+  --primary: #ffffff;
+  --primary-foreground: #0039a5;
+  --secondary: #11295c;
+  --secondary-foreground: #eef3fc;
+  --muted: #11295c;
+  --muted-foreground: #9fb0d3;
+  --accent: #15306a;
+  --accent-foreground: #eef3fc;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.14);
+  --ring: #00aeef;
+  /* a touch brighter than #0039A5 so fills and the slider stay visible on navy */
+  --brand: #1f5fd8;
+  --brand-foreground: #ffffff;
+  --surface: rgb(6 22 58 / 0.86);
+  --hairline: rgb(255 255 255 / 0.09);
+  --chart-1: #1f5fd8;
+  --chart-2: #00aeef;
+  --chart-3: #248acc;
+  --chart-4: #9fb0d3;
+  --chart-5: #0047bb;
+  --sidebar: #0a1d47;
+  --sidebar-foreground: #eef3fc;
+  --sidebar-primary: #1f5fd8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #11295c;
+  --sidebar-accent-foreground: #eef3fc;
+  --sidebar-border: rgb(255 255 255 / 0.09);
+  --sidebar-ring: #00aeef;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    font-feature-settings: "kern", "liga", "calt";
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--brand) 35%, transparent);
+  }
+}
+
+@layer components {
+  /* floating glass panel used over the map */
+  .glass {
+    background: var(--surface);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid var(--hairline);
+    box-shadow:
+      0 1px 0 0 oklch(1 0 0 / 0.5) inset,
+      0 1px 2px rgb(6 49 132 / 0.06),
+      0 12px 32px -8px rgb(6 49 132 / 0.18);
+  }
+  .dark .glass {
+    box-shadow:
+      0 1px 0 0 oklch(1 0 0 / 0.05) inset,
+      0 1px 2px oklch(0 0 0 / 0.3),
+      0 16px 40px -10px oklch(0 0 0 / 0.55);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+  }
+}
+
+/* MapLibre chrome tuned to the UI */
+.maplibregl-ctrl-attrib {
+  font-family: var(--font-sans);
+  font-size: 10px !important;
+  background: color-mix(in oklch, var(--background) 70%, transparent) !important;
+  backdrop-filter: blur(8px);
+  border-radius: 8px 0 0 0;
+  direction: ltr;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--muted-foreground) !important;
+}
+.maplibregl-canvas:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* RTL range slider: filled from the right edge up to --val */
+.fx-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+.fx-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to left, var(--brand) var(--val), color-mix(in oklch, var(--foreground) 12%, transparent) var(--val));
+}
+.fx-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+.fx-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--brand);
+}
+.fx-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--background);
+  border: 2px solid var(--brand);
+  box-shadow: 0 2px 8px -2px rgb(6 49 132 / 0.35);
+  transition: transform 0.15s;
+}
+.fx-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--background);
+  border: 2px solid var(--brand);
+}
+.fx-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.fx-range:focus-visible {
+  outline: none;
+}
+.fx-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--ring) 35%, transparent);
+}
