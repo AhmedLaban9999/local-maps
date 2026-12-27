@@ -24,6 +24,18 @@
     "count": 7
   },
   {
+    "slug": "qena-fr-layer",
+    "title": "قنا — فريش وصناعات",
+    "layer": "Qena_FR",
+    "product": "فريش وصناعات",
+    "product_code": "FR",
+    "subtitle": "طبقة Qena_FR · مكتب مبيعات قنا · الصعيد",
+    "office": "قنا",
+    "office_count": 1,
+    "region": "الصعيد",
+    "count": 2
+  },
+  {
     "slug": "menia-tp-after",
     "title": "المنيا — تترباك",
     "layer": "Menia_TP_After",
