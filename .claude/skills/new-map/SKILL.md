@@ -71,6 +71,25 @@ and commit the code before `run`, since `run` commits only `public/data`.
 
 Multi-branch maps get a branch filter in the dashboard automatically (chips + `?office=<code>`).
 
+## From a layer in another geodatabase
+
+When the user gives a `.gdb` path and a layer name (e.g. a restructuring scenario
+`D:\Restructuring\Restructuring\Restructuring.gdb` + `Menia_TP_After`, "عايز المنيا تترباك"),
+the words only name the map and its product; the data is that one layer, read from a temp copy
+(same never-modify rule as Domty.gdb):
+
+```powershell
+python -I scripts/request_map.py layers --gdb "<path.gdb>"                                   # its polygon layers
+python -I scripts/request_map.py plan "المنيا تترباك" --gdb "<path.gdb>" --layer <Layer>     # checks layer, fields, branch
+python -I scripts/request_map.py run  "المنيا تترباك" --gdb "<path.gdb>" --layer <Layer>
+```
+
+The layer needs polygons and `Route_Name`; `Route_Code` and `Sales_Office_Code` are used when
+present (without a branch code, the request must name exactly one branch). Other CRSs are
+reprojected to WGS84. The slug is the layer name (`menia-tp-after`), so it never replaces the
+regular map; the title stays Arabic and the subtitle shows `طبقة <Layer>`. The window has the
+same option (path, "اختار…", and a layer list that fills itself).
+
 ## Removing a map
 
 Delete `public/data/<slug>.dat` and `data/plain/<slug>.geojson`, remove its entry from

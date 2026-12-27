@@ -133,9 +133,12 @@ class Plan:
     title: str
     area_label: str                  # "الدلتا", "كل الفروع", "المنصورة وطنطا"
     skipped: list[str] = field(default_factory=list)  # requested branches without this product
+    layer: str | None = None         # a specific layer (custom source) instead of the All_* layers
 
     @property
     def layers(self) -> list[str]:
+        if self.layer:
+            return [self.layer]
         return [f"All_{c}" for c in PRODUCTS[self.product][2]]
 
 
@@ -166,7 +169,9 @@ def _area(offices: set[str], regions: set[str], everything: bool) -> tuple[str, 
     return "-".join(parts_slug), label
 
 
-def parse_request(text: str) -> Parsed:
+def parse_request(text: str, check_available: bool = True) -> Parsed:
+    """check_available=False skips the "branch has this product in Domty.gdb" check
+    (used when the data comes from another geodatabase/layer)."""
     toks = _tokens(text)
     used = [False] * len(toks)
     offices: set[str] = set()
@@ -205,7 +210,7 @@ def parse_request(text: str) -> Parsed:
 
     plans: list[Plan] = []
     for p in products:
-        have = wanted & AVAILABLE[p]
+        have = wanted & AVAILABLE[p] if check_available else set(wanted)
         skipped = [OFFICES[c][1] for c in _order(wanted - have)]
         if not have:
             errors.append(f"مفيش {PRODUCTS[p][1]} في {'، '.join(skipped)} في قاعدة البيانات.")

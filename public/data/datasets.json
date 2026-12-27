@@ -22,5 +22,17 @@
     "office_count": 1,
     "region": "الدلتا",
     "count": 7
+  },
+  {
+    "slug": "menia-tp-after",
+    "title": "المنيا — تترباك",
+    "layer": "Menia_TP_After",
+    "product": "تترباك",
+    "product_code": "TP",
+    "subtitle": "طبقة Menia_TP_After · مكتب مبيعات المنيا · الصعيد",
+    "office": "المنيا",
+    "office_count": 1,
+    "region": "الصعيد",
+    "count": 5
   }
 ]

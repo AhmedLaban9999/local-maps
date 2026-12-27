@@ -9,9 +9,13 @@ Data comes from the company-wide layers (All_BK, All_TP, All_FR, All_FT + All_JC
 filtered by Sales_Office_Code. The plain GeoJSON stays in data/plain/ (git-ignored);
 only the encrypted public/data/<slug>.dat is published (see encrypt_data.py).
 
+Or from one named layer of any other geodatabase (same fields: Route_Name, Route_Code,
+Sales_Office_Code ...); the request then only names the map and its product.
+
 Usage:
   python -I scripts/export_layer.py "الصعيد تترباك"
   python -I scripts/export_layer.py "الخصوص مخبوزات" --gdb "D:/GDB_Domty_Team/Domty.gdb"
+  python -I scripts/export_layer.py "المنيا تترباك" --gdb "D:/Restructuring/Restructuring/Restructuring.gdb" --layer Menia_TP_After
 """
 from __future__ import annotations
 
@@ -21,11 +25,13 @@ import re
 import shutil
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
+import numpy as np
 import pyogrio
 import shapely
-from pyproj import Geod
+from pyproj import Geod, Transformer
 from shapely.geometry import mapping
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -57,7 +63,11 @@ def short_name(full: str) -> str:
 
 
 def office_code(v) -> str:
-    return str(int(v)) if v is not None and str(v).strip() else ""
+    s = "" if v is None else str(v).strip()
+    try:
+        return str(int(float(s))) if s else ""
+    except ValueError:
+        return s
 
 
 def greedy_colors(geoms) -> list[int]:
@@ -80,22 +90,108 @@ def greedy_colors(geoms) -> list[int]:
     return colours
 
 
+def clean_path(p: str) -> str:
+    """A path as pasted from Explorer ("Copy as path" adds quotes)."""
+    return (p or "").strip().strip('"').strip("'").strip()
+
+
+@contextmanager
+def gdb_copy(gdb: str):
+    """Yield a temporary read-only copy of a .gdb folder; the original is never opened."""
+    src = Path(clean_path(gdb))
+    if not src.is_dir():
+        sys.exit(f"مش لاقي قاعدة البيانات: {src}")
+    if src.suffix.lower() != ".gdb":
+        sys.exit(f"المسار لازم يكون فولدر قاعدة بيانات بينتهي بـ .gdb: {src}")
+    with tempfile.TemporaryDirectory(prefix="gdbcopy_") as tmp:
+        copy = Path(tmp) / src.name
+        # lock files belong to whoever has the GDB open (e.g. ArcGIS); not needed for reading
+        shutil.copytree(src, copy, ignore=shutil.ignore_patterns("*.lock"))
+        yield copy
+
+
+def source_layers(copy: Path) -> list[tuple[str, str]]:
+    """(name, geometry type) of every layer in the copy."""
+    return [(str(n), str(t)) for n, t in pyogrio.list_layers(str(copy))]
+
+
+def to_wgs84(crs: str | None, layer: str):
+    """Function that reprojects a shapely geometry to EPSG:4326 (identity if already there)."""
+    if crs == "EPSG:4326":
+        return lambda g: g
+    if not crs:
+        sys.exit(f"الطبقة {layer} مالهاش نظام إحداثيات، ومقدرش أحدد مكانها على الخريطة.")
+    tr = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
+    return lambda g: shapely.transform(g, lambda xy: np.column_stack(tr.transform(xy[:, 0], xy[:, 1])))
+
+
+def check_layer(copy: Path, layer: str) -> None:
+    """Stop with an Arabic message unless `layer` exists and holds polygons with route names."""
+    layers = dict(source_layers(copy))
+    if layer not in layers:
+        match = {n.lower(): n for n in layers}.get(layer.lower())
+        hint = f" (قصدك {match}؟)" if match else ""
+        sys.exit(f"مفيش طبقة اسمها {layer}{hint}. الطبقات الموجودة: {'، '.join(layers)}")
+    if "polygon" not in layers[layer].lower():
+        sys.exit(f"الطبقة {layer} مش حدود (نوعها {layers[layer]})؛ لازم تكون مضلعات خطوط.")
+    fields = list(pyogrio.read_info(str(copy), layer=layer)["fields"])
+    if "Route_Name" not in fields:
+        sys.exit(f"الطبقة {layer} مفيهاش عمود Route_Name. الأعمدة: {'، '.join(fields)}")
+
+
+def layer_offices(copy: Path, layer: str) -> dict[str, int] | None:
+    """Route count per branch code in a layer, or None when it has no branch-code column."""
+    if "Sales_Office_Code" not in list(pyogrio.read_info(str(copy), layer=layer)["fields"]):
+        return None
+    _, _, _, (codes,) = pyogrio.raw.read(str(copy), layer=layer, columns=["Sales_Office_Code"], read_geometry=False)
+    counts: dict[str, int] = {}
+    for v in codes:
+        c = office_code(v)
+        counts[c] = counts.get(c, 0) + 1
+    return counts
+
+
 def read_rows(gdb_copy: Path, plan: Plan) -> tuple[list[dict], list]:
-    """Attribute rows and shapes of the plan's branches, from its All_* layers."""
+    """Attribute rows and shapes of the plan's branches, from its layers."""
     rows, shapes = [], []
     wanted = set(plan.offices)
     for layer in plan.layers:
+        if plan.layer:
+            check_layer(gdb_copy, layer)
         meta, _, geoms, fields = pyogrio.raw.read(str(gdb_copy), layer=layer)
-        crs = str(pyogrio.read_info(str(gdb_copy), layer=layer)["crs"])
-        if crs != "EPSG:4326":
-            sys.exit(f"Unexpected CRS {crs} in {layer}; expected EPSG:4326")
+        crs = pyogrio.read_info(str(gdb_copy), layer=layer)["crs"]
+        reproject = to_wgs84(str(crs) if crs else None, layer)
         cols = dict(zip(meta["fields"], fields))
+        codes = cols.get("Sales_Office_Code")
+        if codes is None:
+            # a custom layer without branch codes: it belongs to the one branch that was named
+            if len(plan.offices) != 1:
+                sys.exit(f"الطبقة {layer} مفيهاش كود الفرع (Sales_Office_Code)، فاكتب فرع واحد بس في الطلب.")
+            codes = [plan.offices[0]] * len(geoms)
+        found = set()
         for i in range(len(geoms)):
-            if office_code(cols["Sales_Office_Code"][i]) not in wanted or geoms[i] is None:
+            code = office_code(codes[i])
+            found.add(code)
+            if code not in wanted or geoms[i] is None:
                 continue
-            rows.append({k: (None if cols[k][i] is None else str(cols[k][i])) for k in KEEP if k in cols})
-            shapes.append(shapely.from_wkb(geoms[i]))
+            row = {k: (None if cols[k][i] is None else str(cols[k][i])) for k in KEEP if k in cols}
+            row["Sales_Office_Code"] = code
+            rows.append(row)
+            shapes.append(reproject(shapely.from_wkb(geoms[i])))
+        if plan.layer and not rows and geoms is not None and len(geoms):
+            names = [OFFICES[c][1] if c in OFFICES else c for c in sorted(found) if c]
+            sys.exit(f"الطبقة {layer} مفيهاش خطوط للفرع اللي طلبته. الفروع اللي فيها: {'، '.join(names)}")
     return rows, shapes
+
+
+def custom_plan(plan: Plan, layer: str) -> Plan:
+    """Point a plan at one layer of another geodatabase, with its own slug and title
+    so it never replaces the regular map of the same branch and product."""
+    plan.layer = layer
+    slug = re.sub(r"[^a-z0-9]+", "-", layer.lower()).strip("-") or "layer"
+    plan.slug = slug if slug != plan.slug else f"{slug}-layer"  # e.g. a layer named Minya_TP
+    plan.skipped = []  # the title stays Arabic; the layer name goes in the subtitle
+    return plan
 
 
 def build_collection(plan: Plan, rows: list[dict], shapes: list) -> dict:
@@ -151,6 +247,8 @@ def build_collection(plan: Plan, rows: list[dict], shapes: list) -> dict:
         subtitle = f"مكتب مبيعات {offices[0]['ar']} · {offices[0]['region_ar']}"
     else:
         subtitle = f"{branches_ar(len(offices))} · " + ("، ".join(sorted(regions)) if len(regions) <= 2 else "كل القطاعات")
+    if plan.layer:
+        subtitle = f"طبقة {plan.layer} · {subtitle}"
 
     return {
         "type": "FeatureCollection",
@@ -179,13 +277,8 @@ REGISTRY_KEYS = ("slug", "title", "layer", "product", "product_code", "subtitle"
 
 def export_plans(plans: list[Plan], gdb: str = DEFAULT_GDB) -> list[dict]:
     read_password()  # fail before the slow part if the password is missing
-    src = Path(gdb)
-    if not src.exists():
-        sys.exit(f"GDB not found: {src}")
     results = []
-    with tempfile.TemporaryDirectory(prefix="gdbcopy_") as tmp:
-        copy = Path(tmp) / src.name
-        shutil.copytree(src, copy)  # read-only copy; the original is never opened
+    with gdb_copy(gdb) as copy:
         for plan in plans:
             rows, shapes = read_rows(copy, plan)
             if not rows:
@@ -215,13 +308,15 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("request", help='Arabic request, e.g. "الصعيد تترباك"')
     ap.add_argument("--gdb", default=DEFAULT_GDB)
+    ap.add_argument("--layer", help="use this one layer of --gdb instead of the All_* layers")
     args = ap.parse_args()
-    parsed = parse_request(args.request)
+    parsed = parse_request(args.request, check_available=not args.layer)
     for e in parsed.errors:
         print("ERROR", e)
     if not parsed.plans:
         sys.exit(1)
-    export_plans(parsed.plans, args.gdb)
+    plans = [custom_plan(parsed.plans[0], args.layer)] if args.layer else parsed.plans
+    export_plans(plans, args.gdb)
 
 
 if __name__ == "__main__":

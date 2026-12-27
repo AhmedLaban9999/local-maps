@@ -7,11 +7,16 @@ Ask for a map in plain Arabic, then export, encrypt and publish it.
   python -I scripts/request_map.py catalog                  # what can be requested
   python -I scripts/request_map.py list                     # maps already on the site
 
+From one layer of another geodatabase (the words then only name the map and its product):
+  python -I scripts/request_map.py run "المنيا تترباك" --gdb "D:/Restructuring/Restructuring/Restructuring.gdb" --layer Menia_TP_After
+  python -I scripts/request_map.py layers --gdb "D:/.../X.gdb"   # its polygon layers
+
 Used by "اطلب خريطة.bat" (tools/map-request.ps1). Output is Arabic, line by line, so the
 window can show progress; lines starting with "LINK " carry the map links.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import subprocess
@@ -59,13 +64,41 @@ def existing() -> list[dict]:
     return json.loads(REGISTRY.read_text(encoding="utf-8")) if REGISTRY.exists() else []
 
 
-def describe(text: str):
-    parsed = parse_request(text)
+def describe(text: str, gdb: str | None = None, layer: str | None = None):
+    """Print what would be made. With gdb+layer the data comes from that one layer."""
+    parsed = parse_request(text, check_available=not layer)
+    if layer and parsed.plans:
+        from export_layer import check_layer, custom_plan, gdb_copy, layer_offices  # heavy imports only when needed
+
+        if len(parsed.plans) > 1:
+            parsed.errors.append("الطبقة الواحدة بتعمل خريطة واحدة: اكتب منتج واحد بس.")
+            parsed.plans = []
+        else:
+            with gdb_copy(gdb) as copy:
+                check_layer(copy, layer)
+                counts = layer_offices(copy, layer)
+            plan = parsed.plans[0]
+            if counts is not None:
+                hit = [c for c in plan.offices if c in counts]
+                if not hit:
+                    there = "، ".join(OFFICES[c][1] if c in OFFICES else c for c in counts if c)
+                    parsed.errors.append(f"الطبقة {layer} مفيهاش خطوط للفرع اللي طلبته. الفروع اللي فيها: {there}")
+                    parsed.plans = []
+                else:
+                    plan.offices = hit
+                    print(f"… الطبقة فيها {sum(counts[c] for c in hit)} خط للفروع المطلوبة")
+            elif len(plan.offices) != 1:
+                parsed.errors.append(f"الطبقة {layer} مفيهاش كود الفرع، فاكتب فرع واحد بس في الطلب.")
+                parsed.plans = []
+            if parsed.plans:
+                parsed.plans = [custom_plan(plan, layer)]
     have = {d["slug"] for d in existing()}
     base = site_url()
     for p in parsed.plans:
         names = [OFFICES[c][1] for c in p.offices]
-        print(f"✔ خريطة: {p.title}")
+        print(f"✔ خريطة: {p.title}" + (f" (طبقة {layer})" if layer else ""))
+        if layer:
+            print(f"   • من الطبقة {layer} في {Path(clean(gdb)).name} (نسخة مؤقتة، الأصل مش بيتلمس)")
         print(f"   • {branches_ar(len(names))}: {'، '.join(names)}")
         if p.skipped:
             print(f"   • مفيش {PRODUCTS[p.product][1]} في: {'، '.join(p.skipped)} (مش هتدخل في الخريطة)")
@@ -101,15 +134,15 @@ def publish(slugs: list[str], titles: list[str]) -> None:
         raise RuntimeError("النشر على GitHub فشل. افتح تبويب Actions في الريبو وشوف السبب.")
 
 
-def run(text: str, do_publish: bool) -> int:
-    parsed = describe(text)
+def run(text: str, do_publish: bool, gdb: str | None = None, layer: str | None = None) -> int:
+    parsed = describe(text, gdb, layer)
     if not parsed.plans:
         return 1
     print("")
     print("… بجهّز البيانات من نسخة مؤقتة من قاعدة البيانات (الأصل مش بيتلمس)")
-    from export_layer import export_plans  # heavy imports only when needed
+    from export_layer import DEFAULT_GDB, export_plans  # heavy imports only when needed
 
-    metas = export_plans(parsed.plans)
+    metas = export_plans(parsed.plans, gdb or DEFAULT_GDB)
     for m in metas:
         print(f"✔ {m['title']}: {m['count']} خط في {branches_ar(m['office_count'])}، ومتشفّرة")
     if not metas:
@@ -125,17 +158,39 @@ def run(text: str, do_publish: bool) -> int:
     return 0
 
 
+def clean(p: str | None) -> str:
+    return (p or "").strip().strip('"').strip("'").strip()
+
+
 def main() -> int:
-    if len(sys.argv) < 2:
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("cmd", nargs="?")
+    ap.add_argument("words", nargs="*")
+    ap.add_argument("--gdb")
+    ap.add_argument("--layer")
+    ap.add_argument("--no-publish", action="store_true")
+    args = ap.parse_args()
+    if not args.cmd:
         print(__doc__)
         return 1
-    cmd, rest = sys.argv[1], [a for a in sys.argv[2:] if not a.startswith("--")]
-    text = " ".join(rest).strip()
+    cmd, text = args.cmd, " ".join(args.words).strip()
+    gdb, layer = clean(args.gdb) or None, clean(args.layer) or None
     try:
+        if layer and not gdb:
+            print("✖ اكتب مسار قاعدة البيانات اللي فيها الطبقة.")
+            return 1
         if cmd == "plan":
-            return 0 if describe(text).plans else 1
+            return 0 if describe(text, gdb, layer).plans else 1
         if cmd == "run":
-            return run(text, "--no-publish" not in sys.argv)
+            return run(text, not args.no_publish, gdb, layer)
+        if cmd == "layers":  # polygon layers of --gdb, one "LAYER <name>" line each
+            from export_layer import gdb_copy, source_layers
+
+            with gdb_copy(gdb or "") as copy:
+                for name, kind in source_layers(copy):
+                    if "polygon" in kind.lower():
+                        print(f"LAYER {name}")
+            return 0
         if cmd == "catalog":
             print(catalog_text())
             return 0
