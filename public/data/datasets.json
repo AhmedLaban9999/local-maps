@@ -1,5 +1,17 @@
 [
   {
+    "slug": "aswan-bk-layer",
+    "title": "أسوان — مخبوزات",
+    "layer": "Aswan_BK",
+    "product": "مخبوزات",
+    "product_code": "BK",
+    "subtitle": "طبقة Aswan_BK · مكتب مبيعات أسوان · الصعيد",
+    "office": "أسوان",
+    "office_count": 1,
+    "region": "الصعيد",
+    "count": 6
+  },
+  {
     "slug": "khosos-bk",
     "title": "الخصوص — مخبوزات",
     "layer": "All_BK",
